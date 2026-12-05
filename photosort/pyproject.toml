@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "photosort"
+version = "0.1.0"
+description = "Local photo culling for Sony RAW (ARW) + JPEG libraries: duplicates, bursts, blur, best-pick ratings written to Lightroom XMP sidecars."
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.22",
+    "Pillow>=9.0",
+    "opencv-python-headless>=4.6,<5",
+]
+
+[project.optional-dependencies]
+# Aesthetic score + topic tags (CLIP). Runs on Apple Silicon GPU (MPS) when available.
+ai = [
+    "torch>=2.0",
+    "open_clip_torch>=2.20",
+]
+raw = ["rawpy>=0.18"]
+dev = ["pytest"]
+
+[project.scripts]
+photosort = "photosort.cli:main"
+
+[tool.setuptools]
+packages = ["photosort"]
+
+[tool.setuptools.package-data]
+photosort = ["web/*"]

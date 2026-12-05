@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhotoSort</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"></div>
+    <div>
+      <h1>PhotoSort</h1>
+      <p class="sub">הארכיון שלך, ממוין. הכל רץ על המחשב שלך.</p>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+
+<section class="hero" id="hero">
+  <div class="col col-status" id="statusTiles"></div>
+  <div class="stage" id="stage">
+    <div class="stage-caption" id="stageCaption"></div>
+    <div class="stage-result" id="stageResult"></div>
+    <button class="sort-btn" id="sortBtn"><span>✦</span> מיין</button>
+  </div>
+  <div class="col col-topics" id="topicTiles"></div>
+  <canvas id="vortex" aria-hidden="true"></canvas>
+</section>
+
+<section class="browser" id="browser">
+  <div class="toolbar">
+    <div class="chips" id="chips"></div>
+    <label class="sort-sel">מיון:
+      <select id="sortSel">
+        <option value="time">לפי זמן</option>
+        <option value="score">לפי ציון</option>
+      </select>
+    </label>
+  </div>
+  <p class="hint" id="hint"></p>
+  <div class="grid" id="grid"></div>
+  <button class="more" id="more" hidden>עוד תמונות</button>
+</section>
+
+<div class="lightbox" id="lb" hidden>
+  <div class="lb-img">
+    <img id="lbImg" alt="">
+    <button class="lb-nav lb-prev" id="lbPrev" aria-label="הקודמת">›</button>
+    <button class="lb-nav lb-next" id="lbNext" aria-label="הבאה">‹</button>
+  </div>
+  <aside class="lb-side">
+    <button class="lb-close" id="lbClose" aria-label="סגירה">✕</button>
+    <h2 id="lbName"></h2>
+    <div class="lb-meta" id="lbMeta"></div>
+    <div class="lb-rate" id="lbRate"></div>
+    <div class="lb-actions">
+      <button id="lbReject" class="danger">סמן לסינון (X)</button>
+      <button id="lbReset" class="ghost">חזרה להחלטה האוטומטית (U)</button>
+    </div>
+    <div class="lb-reasons" id="lbReasons"></div>
+    <div class="lb-burst" id="lbBurst"></div>
+    <p class="keys">מקשים: 0–5 כוכבים · X סינון · U איפוס · חיצים לניווט · Esc סגירה</p>
+  </aside>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
