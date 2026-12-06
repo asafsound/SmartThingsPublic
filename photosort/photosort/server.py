@@ -162,19 +162,23 @@ class App:
             fields["user_rating"] = None if data["rating"] is None else max(0, min(5, int(data["rating"])))
         if "reject" in data:
             fields["user_reject"] = None if data["reject"] is None else int(bool(data["reject"]))
-        if data.get("make_best"):  # pick a different frame as the keeper of its burst
-            r = self.cat.one("SELECT burst_id FROM shots WHERE id=?", (sid,))
+        if data.get("make_best") or data.get("keep") is True:
+            # add this frame to its burst's keepers (other keepers stay)
+            r = self.cat.one("SELECT burst_id, rating, user_rating FROM shots WHERE id=?", (sid,))
             if r and r["burst_id"]:
-                old = self.cat.one("SELECT id, rating, user_rating FROM shots WHERE burst_id=?"
-                                   " AND burst_best=1", (r["burst_id"],))
-                self.cat.x("UPDATE shots SET burst_best=0, xmp_written=0 WHERE burst_id=?",
-                           (r["burst_id"],))
                 fields["burst_best"] = 1
                 fields["user_reject"] = 0
-                if old and old["id"] != sid:
-                    keep = old["user_rating"] if old["user_rating"] is not None else old["rating"]
-                    fields.setdefault("user_rating", keep or 1)
-                    self.cat.update_shot(old["id"], user_rating=0)
+                cur = r["user_rating"] if r["user_rating"] is not None else r["rating"]
+                if not cur and "rating" not in data:
+                    k = self.cat.one("SELECT min(coalesce(user_rating, rating)) m FROM shots"
+                                     " WHERE burst_id=? AND burst_best=1 AND id<>?", (r["burst_id"], sid))
+                    fields["user_rating"] = max(1, (k and k["m"]) or 1)
+        elif data.get("keep") is False:
+            # drop this frame back to an alternate of its burst
+            r = self.cat.one("SELECT burst_id FROM shots WHERE id=?", (sid,))
+            if r and r["burst_id"]:
+                fields["burst_best"] = 0
+                fields.setdefault("user_rating", 0)
         self.cat.update_shot(sid, **fields)
         self.cat.commit()
         return shot_json(self.cat.one("SELECT * FROM shots WHERE id=?", (sid,)))

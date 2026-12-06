@@ -297,7 +297,7 @@
     Object.entries(tileEls).forEach(([k, t]) => t.btn.classList.toggle("active", k === state.filter));
     const hints = {
       reject: "מה שהכלי מציע לסנן: מטושטשות, שרופות או שחורות. כדאי לעבור לפני מחיקה, כי לפעמים טשטוש מכוון (פנינג, תנועה) נראה כמו טעות.",
-      alt: "תמונות מתוך רצף שבו נבחרה תמונה אחרת. פתחו כל אחת כדי לבחור ידנית תמונה אחרת מהרצף.",
+      alt: "תמונות מתוך רצף שבו נבחרו תמונות אחרות. ברצף ארוך נבחרות עד 3, אם הן כמעט טובות כמו הטובה ביותר ושונות זו מזו. פתחו תמונה ולחצו K כדי להוסיף אותה לנבחרות או להוציא אותה.",
       dup: "קבצים זהים שנמצאים ביותר ממקום אחד, או אותה חשיפה שיובאה פעמיים.",
       best: "הצילומים החזקים בספרייה: חדים, חשופים טוב, ועם הציון האסתטי הגבוה ביותר.",
     };
@@ -396,7 +396,8 @@
     if (!s.burst) return;
     const members = await api("/api/burst/" + s.burst);
     if (!state.lb || state.lb.shot.id !== s.id) return;
-    box.append(el("h4", null, `רצף של ${members.length} תמונות · הממוסגרת בזהב נבחרה`));
+    const kept = members.filter(m => m.burst_best).length;
+    box.append(el("h4", null, `רצף של ${members.length} תמונות · ${kept === 1 ? "הממוסגרת בזהב נבחרה" : `${kept} הממוסגרות בזהב נבחרו`}`));
     const strip = el("div", "burst-strip");
     for (const m of members) {
       const f = el("figure", (m.burst_best ? "best " : "") + (m.id === s.id ? "current" : ""));
@@ -406,13 +407,18 @@
       strip.append(f);
     }
     box.append(strip);
+    const toggle = async keep => {
+      await override({ id: s.id, keep });
+      const fresh = await api("/api/burst/" + s.burst);
+      fresh.forEach(refreshCard);
+    };
     if (!s.burst_best) {
-      const b = el("button", "make-best", "בחר את זו כנבחרת ברצף");
-      b.addEventListener("click", async () => {
-        await override({ id: s.id, make_best: true });
-        const fresh = await api("/api/burst/" + s.burst);
-        fresh.forEach(refreshCard);
-      });
+      const b = el("button", "make-best", "הוסף לנבחרות ברצף (K)");
+      b.addEventListener("click", () => toggle(true));
+      box.append(b);
+    } else if (kept > 1) {
+      const b = el("button", "make-best", "הוצא מהנבחרות ברצף (K)");
+      b.addEventListener("click", () => toggle(false));
       box.append(b);
     }
   }
@@ -452,6 +458,9 @@
     else if (/^[0-5]$/.test(e.key) && s) override({ id: s.id, rating: +e.key, reject: 0 });
     else if ((e.key === "x" || e.key === "X" || e.key === "ס") && s) override({ id: s.id, reject: s.reject ? 0 : 1 });
     else if ((e.key === "u" || e.key === "U" || e.key === "ו") && s) override({ id: s.id, rating: null, reject: null });
+    else if ((e.key === "k" || e.key === "K" || e.key === "ל") && s && s.burst) {
+      $("#lbBurst .make-best")?.click();
+    }
   });
 
   $("#more").addEventListener("click", () => loadShots(false));

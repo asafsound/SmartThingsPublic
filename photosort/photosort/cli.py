@@ -80,6 +80,12 @@ def _settings(args):
         s.blur_reject = args.blur
     if getattr(args, "event_gap", None) is not None:
         s.event_gap_hours = args.event_gap
+    if getattr(args, "series_gap", None) is not None:
+        s.series_gap = args.series_gap
+    if getattr(args, "burst_keep", None) is not None:
+        s.burst_keep_max = max(1, args.burst_keep)
+    if getattr(args, "burst_every", None) is not None:
+        s.burst_keep_every = max(1, args.burst_every)
     return s
 
 
@@ -234,6 +240,12 @@ def main(argv=None) -> None:
         p.add_argument("--blur", type=float,
                        help="how far below typical sharpness counts as blurry (default 1.1; lower = stricter)")
         p.add_argument("--event-gap", type=float, help="hours without photos that split events (default 4)")
+        p.add_argument("--series-gap", type=float,
+                       help="seconds within which near-identical frames still count as one moment (default 45)")
+        p.add_argument("--burst-keep", type=int,
+                       help="most frames to keep from one burst (default 3; 1 = only the single best)")
+        p.add_argument("--burst-every", type=int,
+                       help="one keeper per this many frames of a burst (default 6; lower = keep more)")
 
     p = sub.add_parser("run", help="scan + analyse + AI + decide (resumable)")
     p.add_argument("folders", nargs="*")

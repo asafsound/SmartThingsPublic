@@ -20,6 +20,12 @@ class Settings:
     event_gap_hours: float = 4.0
     blur_reject: float = 1.1        # log10 below the library median sharpness -> reject
     blur_soft: float = 0.6          # -> penalty only
+    # how many frames of one burst / series to keep (the rest become "alternates")
+    burst_keep_max: int = 3         # at most this many keepers per burst (1 = only the single best)
+    burst_keep_every: int = 6       # one keeper per this many frames: 2-6 frames -> 1, 7-12 -> 2, 13+ -> 3
+    burst_keep_margin: float = 0.12 # an extra keeper must score within this of the burst's best frame
+    keep_same_hamming: int = 10     # keepers must differ: dHash distance above this...
+    keep_same_cosine: float = 0.975 # ...and CLIP similarity below this (when AI ran)
     stars: list = field(default_factory=lambda: [0.03, 0.09, 0.20, 0.30])  # 5,4,3,2 star shares
 
 
@@ -45,6 +51,40 @@ def _pct_rank(values: dict[int, float]) -> dict[int, float]:
     order = arr.argsort().argsort()
     n = max(1, len(ids) - 1)
     return {i: float(order[k]) / n for k, i in enumerate(ids)}
+
+
+def keep_quota(n: int, s: Settings) -> int:
+    """How many keepers a burst of n frames may have."""
+    if n <= 1:
+        return n
+    return max(1, min(s.burst_keep_max, -(-n // max(1, s.burst_keep_every))))
+
+
+def _same_moment(a, b, s: Settings) -> bool:
+    if _ham(a["dhash"], b["dhash"]) <= s.keep_same_hamming:
+        return True
+    cos = _cos(a["embedding"], b["embedding"])
+    return cos is not None and cos >= s.keep_same_cosine
+
+
+def pick_keepers(members: list[int], by_id: dict, decisions: dict, s: Settings) -> list[int]:
+    """Best-first greedy pick: the top frame, then frames close in score that look different."""
+    scored = [m for m in members if decisions[m]["score"] is not None]
+    cand = [m for m in scored if not decisions[m]["reject"]] or scored
+    if not cand:
+        return []
+    cand.sort(key=lambda m: decisions[m]["score"], reverse=True)
+    picks = [cand[0]]
+    quota = keep_quota(len(members), s)
+    floor = decisions[cand[0]]["score"] - s.burst_keep_margin
+    for m in cand[1:]:
+        if len(picks) >= quota or decisions[m]["score"] < floor:
+            break
+        if decisions[m]["reject"]:
+            continue
+        if not any(_same_moment(by_id[m], by_id[p], s) for p in picks):
+            picks.append(m)
+    return picks
 
 
 def group(cat: Catalog, s: Settings) -> dict:
@@ -184,23 +224,24 @@ def rate(cat: Catalog, s: Settings) -> dict:
             reasons.append("כפולה של קובץ אחר")
         decisions[r["id"]] = dict(score=score, reject=int(reject), reasons=reasons)
 
-    # best of each burst / series
+    # keepers of each burst / series: the best frame, plus a few more for long bursts when
+    # they are nearly as good and actually different (another pose / moment, not the next frame)
+    by_id = {r["id"]: r for r in rows}
     by_burst: dict[int, list[int]] = {}
     for r in rows:
         if r["burst_id"]:
             by_burst.setdefault(r["burst_id"], []).append(r["id"])
     best_ids = set()
     for bid, members in by_burst.items():
-        cand = [m for m in members if decisions[m]["score"] is not None and not decisions[m]["reject"]] \
-            or [m for m in members if decisions[m]["score"] is not None]
-        if not cand:
-            continue
-        best = max(cand, key=lambda m: decisions[m]["score"])
-        best_ids.add(best)
+        picks = pick_keepers(members, by_id, decisions, s)
+        best_ids.update(picks)
         for m in members:
-            cat.update_shot(m, burst_best=int(m == best))
-            if m != best:
-                decisions[m]["reasons"].append(f"רצף של {len(members)} – נבחרה אחרת")
+            cat.update_shot(m, burst_best=int(m in picks))
+            if m not in picks:
+                other = "נבחרה אחרת" if len(picks) == 1 else f"נבחרו {len(picks)} אחרות"
+                decisions[m]["reasons"].append(f"רצף של {len(members)} – {other}")
+            elif len(picks) > 1:
+                decisions[m]["reasons"].append(f"רצף של {len(members)} – אחת מ-{len(picks)} הנבחרות")
 
     # stars by rank among the "keepers"
     keepers = [r["id"] for r in rows
